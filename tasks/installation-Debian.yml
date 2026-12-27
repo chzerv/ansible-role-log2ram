@@ -3,6 +3,16 @@
   ansible.builtin.apt:
     update_cache: true
 
+- name: Set apt suite (Debian)
+  ansible.builtin.set_fact:
+    repo_dist: '{{ansible_facts["distribution_release"]}}'
+  when: ansible_facts["distribution"] == "Debian"
+
+- name: Set apt suite (non-Debian)
+  ansible.builtin.set_fact:
+    repo_dist: bullseye
+  when: ansible_facts["distribution"] != "Debian"
+
 - name: Install required packages.
   ansible.builtin.apt:
     name:
@@ -10,18 +20,20 @@
       - gpg
     state: present
 
-- name: Create log2ram repository source.
-  ansible.builtin.template:
-    src: etc/apt/sources.list.d/log2ram.list.j2
-    dest: /etc/apt/sources.list.d/log2ram.list
-    owner: root
-    group: root
-    mode: 0644
-
-- name: Retrieve log2ram repository key.
-  ansible.builtin.apt_key:
-    url: https://azlux.fr/repo.gpg.key
+- name: Create log2ram repository file
+  ansible.builtin.deb822_repository:
+    name: log2ram
+    uris: http://packages.azlux.fr/debian/
+    suites: "{{repo_dist}}"
+    components: main
+    signed_by: https://azlux.fr/repo.gpg.key
     state: present
+    enabled: true
+
+- name: Delete old repository file
+  ansible.builtin.file:
+    path: /etc/apt/sources.list.d/log2ram.list
+    state: absent
 
 - name: Update apt cache after log2ram repository is enabled.
   ansible.builtin.apt:
